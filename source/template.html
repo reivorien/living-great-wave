@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="Living Great Wave: step into Hokusai's Great Wave off Kanagawa and sail it. A procedural WebGPU sea in one file.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Living Great Wave">
+<meta property="og:description" content="Step into Hokusai's Under the Wave off Kanagawa and sail it — a procedural WebGPU sea, story, and generative Edo soundscape in one standalone HTML file.">
+<meta property="og:image" content="screenshots/view-1.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Living Great Wave">
+<meta name="twitter:description" content="Step into Hokusai's Under the Wave off Kanagawa and sail it — procedural WebGPU + Web Audio in one file.">
+<meta name="twitter:image" content="screenshots/view-1.jpg">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%2317223f'/%3E%3Cpath d='M8 46c8-18 20-28 32-24 6 2 8 7 4 11-3 3-8 1-7-3 1-2 4-1 3-3-3-3-11-1-16 8-4 7-3 11 4 11h28v10H8z' fill='%23ecdfc3'/%3E%3Crect x='44' y='10' width='12' height='12' rx='2' fill='%23b23a2c'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#131b33">
+<title>Living Great Wave</title>
+<style>
+  :root {
+    --paper: #ecdfc3; --paper-2: #e2d3b1; --ink: #17223f; --blue: #1b2d55; --wall: #131b33; --mid: #3d6c9f; --seal: #b23a2c;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mincho: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Songti SC", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wall); color: var(--ink); font-family: var(--serif); }
+  body { -webkit-user-select: none; user-select: none; touch-action: none; }
+  button { font: inherit; color: inherit; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.4s ease, filter .6s ease, transform .6s ease; }
+  .loaded #view { opacity: 1; }
+  .sheet-open #view { filter: blur(5px) saturate(.92); transform: scale(1.025); }
+  .capture #view { transition: none; opacity: 1; }
+  #print { display: none; }
+
+  /* ---- the opening screen: the print on a wall ---- */
+  #title { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: clamp(14px, 3.2vh, 34px); padding: 3vh 4vw; color: var(--paper); text-align: center; transition: opacity .9s ease; }
+  .title.loaded #title { display: flex; }
+  .leaving #title { opacity: 0; pointer-events: none; }
+  #title h1 { margin: 0; font-weight: 400; font-size: clamp(22px, 3.4vh, 38px); letter-spacing: .34em; text-indent: .34em; text-transform: uppercase; }
+  #title header p { margin: .7em 0 0; font-size: clamp(12px, 1.55vh, 15px); letter-spacing: .08em; opacity: .7; }
+  #print-slot { width: min(88vw, calc((100vh - 15vh - 190px) * 1.488)); aspect-ratio: 2000 / 1344; flex: none; }
+  #step {
+    font-size: clamp(14px, 1.9vh, 19px); letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; color: var(--paper);
+    background: transparent; border: 1px solid rgba(236, 223, 195, .7); padding: 1em 2.3em; cursor: pointer;
+    transition: background .35s, color .35s, border-color .35s, letter-spacing .35s;
+  }
+  #step:hover, #step:focus-visible { background: var(--paper); color: var(--wall); letter-spacing: .36em; outline: none; }
+  #title nav { margin-top: 1.2em; font-size: 13px; letter-spacing: .12em; opacity: .75; }
+  .link { background: none; border: 0; padding: 4px 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(236, 223, 195, .4); }
+  .link:hover { text-decoration-color: currentColor; }
+
+  /* ---- settings: a sheet of the same paper ---- */
+  #menu, #album { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 22, 44, .45); z-index: 5; }
+  .sheet-open #menu, .album-open #album { display: flex; }
+  .sheet {
+    position: relative; display: grid; grid-template-columns: auto 1fr; gap: 26px; max-width: 680px; width: 100%;
+    max-height: 100%; overflow: auto; padding: 30px 34px 26px;
+    background: var(--paper); background-image: radial-gradient(120% 90% at 30% 20%, transparent 55%, rgba(120, 90, 40, .16));
+    outline: 1px solid var(--ink); outline-offset: -8px; box-shadow: 0 18px 60px rgba(8, 14, 32, .55);
+  }
+  .cartouche { display: flex; gap: 10px; align-items: flex-start; }
+  .cartouche .title { writing-mode: vertical-rl; font-family: var(--mincho); font-size: 19px; letter-spacing: .16em; line-height: 1.5; border: 1.5px solid var(--ink); padding: 10px 5px; white-space: nowrap; }
+  .cartouche .title small { font-size: 13px; letter-spacing: .2em; }
+  .seal { writing-mode: vertical-rl; font-family: var(--mincho); background: var(--seal); color: var(--paper); font-size: 15px; padding: 5px 3px; border-radius: 2px; margin-top: 6px; }
+  h2 { margin: 0; font-weight: 500; font-size: 30px; letter-spacing: .04em; line-height: 1.1; }
+  .lede { margin: 8px 0 16px; font-size: 15px; line-height: 1.5; color: #2b3857; max-width: 36em; }
+  .go { font-size: 16px; letter-spacing: .14em; text-transform: uppercase; color: var(--paper); background: var(--blue); border: 0; padding: 11px 26px; cursor: pointer; transition: background .2s; }
+  .go:hover { background: var(--mid); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 13.5px; }
+  .row > span { letter-spacing: .1em; text-transform: uppercase; font-size: 11.5px; color: #4a5672; min-width: 62px; }
+  .chip { font-size: 13.5px; color: var(--ink); background: transparent; border: 1px solid rgba(23, 34, 63, .45); padding: 4px 11px; cursor: pointer; }
+  .chip.on { background: var(--ink); color: var(--paper); }
+  .keys { margin: 18px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 22px; font-size: 13px; color: #2b3857; }
+  .keys b { display: inline-block; min-width: 74px; font-weight: 600; color: var(--ink); }
+  .foot { grid-column: 1 / -1; margin: 4px 0 0; font-size: 11.5px; color: #5b6580; }
+  .sheet .link { color: #4a5672; text-decoration-color: rgba(23, 34, 63, .3); font-size: 13px; }
+  @media (max-width: 560px) { .sheet { grid-template-columns: 1fr; padding: 24px 22px; } .cartouche { display: none; } h2 { font-size: 25px; } .keys { grid-template-columns: 1fr; } }
+
+  /* ---- the album ---- */
+  .book { position: relative; width: min(1100px, 100%); max-height: 100%; overflow: auto; padding: 26px 30px 30px; background: var(--paper); outline: 1px solid var(--ink); outline-offset: -8px; box-shadow: 0 18px 60px rgba(8, 14, 32, .55); }
+  .book h2 { font-size: 26px; }
+  .book > p { margin: 6px 0 18px; font-size: 14px; color: #2b3857; }
+  #album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 14px; }
+  .card { margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--ink); }
+  .card .pic { aspect-ratio: 16 / 9; background: var(--paper-2); border: 1px solid rgba(23, 34, 63, .55); display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; color: #6a7186; font-style: italic; overflow: hidden; }
+  .card.found .pic { padding: 0; cursor: zoom-in; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card b { display: block; margin-top: 6px; font-weight: 600; }
+  .card small { color: #6a7186; }
+  .close { position: absolute; right: 18px; top: 16px; width: 34px; height: 34px; font-size: 20px; line-height: 1; background: none; border: 1px solid rgba(23, 34, 63, .45); cursor: pointer; }
+  #sheet-view { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(10, 15, 32, .86); z-index: 6; padding: 20px; }
+  #sheet-view.show { display: flex; }
+  #sheet-view img { max-width: 100%; max-height: calc(100% - 70px); box-shadow: 0 18px 60px rgba(0, 0, 0, .6); }
+  #sheet-view .go { background: var(--paper); color: var(--ink); }
+
+  /* ---- in-world overlays ---- */
+  #caption { position: fixed; left: 26px; bottom: 24px; color: var(--paper); text-shadow: 0 1px 10px rgba(10, 16, 36, .8); opacity: 0; transition: opacity .8s; pointer-events: none; }
+  #caption.show { opacity: 1; }
+  #caption b { display: block; font-weight: 500; font-size: 21px; letter-spacing: .05em; }
+  #caption span { font-size: 13px; letter-spacing: .08em; opacity: .85; }
+  #tally { position: fixed; right: 22px; bottom: 22px; display: none; gap: 14px; align-items: baseline; color: var(--paper); text-shadow: 0 1px 10px rgba(10, 16, 36, .8); font-size: 14px; letter-spacing: .08em; pointer-events: none; opacity: .88; }
+  .playing #tally { display: flex; }
+  #tally i { font-style: normal; font-family: var(--mincho); font-size: 17px; margin-right: 5px; }
+  #tally span { transition: transform .25s; display: inline-block; }
+  #tally span.bump { transform: scale(1.35); }
+  #ride { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); color: var(--paper); text-shadow: 0 1px 10px rgba(10, 16, 36, .8); font-size: 15px; letter-spacing: .26em; text-transform: uppercase; opacity: 0; transition: opacity .5s; pointer-events: none; white-space: nowrap; }
+  #ride.show { opacity: .92; }
+  #toast { position: fixed; right: 22px; top: 22px; width: min(300px, 44vw); background: var(--paper); padding: 8px 8px 9px; box-shadow: 0 10px 34px rgba(8, 14, 32, .5); transform: translateX(120%) rotate(2deg); transition: transform .55s cubic-bezier(.2, .9, .3, 1); pointer-events: none; font-size: 12.5px; line-height: 1.35; }
+  #toast.show { transform: translateX(0) rotate(-1.2deg); }
+  #toast img { width: 100%; display: block; border: 1px solid rgba(23, 34, 63, .5); }
+  #toast b { display: block; margin-top: 6px; font-size: 14px; }
+  #toast em { font-style: normal; color: var(--seal); letter-spacing: .1em; text-transform: uppercase; font-size: 11px; }
+  #toast small { color: #5b6580; }
+  #flash { position: fixed; inset: 0; background: #f6eedb; opacity: 0; pointer-events: none; }
+  #flash.go { animation: flash .35s ease-out; }
+  @keyframes flash { 0% { opacity: .7; } 100% { opacity: 0; } }
+  /* a print pulled: the whole sheet lifts off the block on its paper margin, is held a breath,
+     and goes to its place in the corner */
+  #pull { position: fixed; inset: 0; pointer-events: none; visibility: hidden; }
+  #pull canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; box-shadow: 0 0 0 1.4vw var(--paper), 0 0 0 calc(1.4vw + 1px) rgba(23, 34, 63, .4), 0 3vh 7vh rgba(8, 14, 32, .55); }
+  #pull.go { animation: pull-live 1.5s linear forwards; }
+  #pull.go canvas { animation: pull 1.5s cubic-bezier(.6, 0, .25, 1) forwards; }
+  @keyframes pull-live { 0%, 99% { visibility: visible; } 100% { visibility: hidden; } }
+  @keyframes pull { 0% { transform: none; opacity: 1; } 14% { transform: scale(.82) rotate(-1.6deg); } 52% { transform: translateY(-1vh) scale(.8) rotate(-1.1deg); opacity: 1; } 94% { opacity: 1; } 100% { transform: translate(calc(50vw - 172px), calc(115px - 50vh)) scale(.2) rotate(-1.2deg); opacity: 0; } }
+
+  /* ---- the story: speech on a slip of paper, where to go, who is in reach ---- */
+  #talk { position: fixed; left: 50%; bottom: 5.5vh; transform: translate(-50%, 14px); width: min(760px, calc(100vw - 28px)); display: grid; grid-template-columns: auto 1fr; gap: 0 16px; align-items: start; padding: 15px 20px 15px 15px; background: var(--paper); background-image: radial-gradient(120% 140% at 20% 0%, transparent 55%, rgba(120, 90, 40, .15)); outline: 1px solid var(--ink); outline-offset: -6px; box-shadow: 0 12px 40px rgba(8, 14, 32, .42); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 3; }
+  #talk.show { opacity: 1; transform: translate(-50%, 0); }
+  .talking #talk.show { pointer-events: auto; }
+  #talk.auto { background-color: rgba(236, 223, 195, .93); width: min(640px, calc(100vw - 28px)); bottom: 3.5vh; }
+  #talk-who { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 62px; padding-top: 2px; }
+  #talk-seal { font-family: var(--mincho); font-weight: 400; font-size: 21px; line-height: 1; background: var(--seal); color: var(--paper); padding: 6px 5px; border-radius: 2px; }
+  #talk-name { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: #2b3857; }
+  #talk-text { margin: 0; min-height: 3.1em; font-size: clamp(16px, 2.1vh, 19px); line-height: 1.5; color: var(--ink); }
+  #talk.auto #talk-text { min-height: 1.5em; }
+  #talk-next { position: absolute; right: 16px; bottom: 9px; font-style: normal; font-size: 11px; letter-spacing: .14em; color: #5b6580; }
+  #talk.auto #talk-next, #talk-choices:not(:empty) ~ #talk-next { display: none; }
+  #talk.typing #talk-next { visibility: hidden; } /* (the prompt to go on comes once the line is all there) */
+  #talk-choices { grid-column: 2; display: flex; flex-direction: column; gap: 7px; }
+  #talk-choices:empty { display: none; }
+  #talk-choices button { text-align: left; font-size: clamp(15px, 2vh, 18px); line-height: 1.35; color: var(--ink); background: transparent; border: 1px solid rgba(23, 34, 63, .4); padding: 8px 12px; cursor: pointer; }
+  #talk-choices button:hover { background: var(--ink); color: var(--paper); }
+  #talk-choices i { font-style: normal; display: inline-block; width: 1.5em; color: var(--seal); font-weight: 600; }
+  #talk-choices button:hover i { color: var(--paper); }
+  /* the slips at the head of the sheet, one under the other: a long errand may run to two lines and nothing is printed over */
+  #heads { position: fixed; left: 0; right: 0; top: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  #goal { max-width: clamp(300px, calc(100vw - 664px), 880px); text-wrap: balance; padding: 6px 20px 6px 18px; text-align: center; color: var(--ink); font-size: 13.5px; letter-spacing: .13em; text-transform: uppercase; background: rgba(236, 223, 195, .92); border: 1px solid rgba(23, 34, 63, .72); outline: 1px solid rgba(23, 34, 63, .32); outline-offset: -4px; box-shadow: 0 4px 16px rgba(8, 14, 32, .22); opacity: 0; transition: opacity .7s; pointer-events: none; } /* (a crisp ruled woodblock cartouche slip behind the words) */
+  #goal.show { opacity: .9; }
+  #goal::before { content: "◆"; color: var(--seal); margin-right: .7em; font-size: 10px; vertical-align: 1px; }
+  #mark { position: fixed; width: 0; height: 0; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #mark.show { opacity: 1; }
+  #mark i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; background: var(--seal); transform: rotate(45deg); box-shadow: 0 0 0 2px var(--paper); }
+  #mark.off i { width: 10px; height: 10px; left: -5px; top: -5px; }
+  #mark span { position: absolute; left: 50%; top: 13px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); background: rgba(236, 223, 195, .85); padding: 1px 6px; }
+  #mark.off span { top: -9px; left: auto; right: 14px; transform: none; }
+  #mark.off.left span { left: 14px; right: auto; }
+  .talking #caption { opacity: 0; }
+  .moment #ride, .title #ride { display: none !important; }
+  #tally, #goal { transition: opacity .8s; }
+  .moment #tally, .moment #goal, .moment #mark { opacity: 0 !important; }
+  #prompt { position: fixed; left: 50%; bottom: 17vh; transform: translateX(-50%); padding: 7px 14px 7px 8px; background: var(--paper); outline: 1px solid var(--ink); outline-offset: -4px; font-size: 14px; letter-spacing: .06em; color: var(--ink); opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  #prompt.show { opacity: 1; }
+  #prompt b { display: inline-block; min-width: 24px; margin-right: 8px; padding: 2px 6px; text-align: center; background: var(--ink); color: var(--paper); font-weight: 600; }
+  #veil { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8vw; background: var(--paper); background-image: radial-gradient(90% 90% at 50% 45%, transparent 50%, rgba(120, 90, 40, .22)); opacity: 0; transition: opacity 1.1s ease; pointer-events: none; z-index: 4; }
+  #veil.show { opacity: 1; pointer-events: auto; }
+  #veil-text { max-width: 30em; margin: 0; text-align: center; font-size: clamp(19px, 2.9vh, 27px); line-height: 1.6; color: var(--ink); opacity: 0; transition: opacity .6s; }
+  #veil-text.show { opacity: 1; }
+  #tally #tally-debt, #tally #tally-hold-wrap { display: none; }
+  .story #tally #tally-debt, .story #tally #tally-hold-wrap { display: inline-block; }
+  .story #tally #tally-fish, .story #tally #tally-views { display: none; }
+  .story #caption, .story #tally { color: var(--ink); text-shadow: none; background: rgba(236, 223, 195, .82); padding: 5px 12px; }
+  .story #caption { padding: 8px 14px; }
+  .story #caption:not(.show) { visibility: hidden; }
+  .talking #ride, .talking #toast, .capture #talk, .capture #goal, .capture #mark, .capture #prompt, .sheet-open #talk, .sheet-open #goal, .sheet-open #mark, .sheet-open #prompt, .album-open #talk { display: none !important; }
+  #title nav button[hidden] { display: none; }
+  #title nav button:disabled { opacity: .55; cursor: default; text-decoration: none; }
+  #told { margin: .9em 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--paper); opacity: .8; }
+  #told:empty { display: none; }
+  #quests { margin: 0; padding: 0; list-style: none; text-align: center; font-size: 12.5px; letter-spacing: .06em; color: var(--ink); opacity: 0; transition: opacity .7s; pointer-events: none; }
+  #quests.show { opacity: .85; }
+  /* Gonza's wager: both boats pricked along a ruled course, and how it stands in words */
+  #race { position: fixed; left: 50%; bottom: 16px; width: min(420px, 60vw); transform: translateX(-50%); padding: 20px 22px 6px; color: var(--ink); background: rgba(236, 223, 195, .92); border: 1px solid rgba(23, 34, 63, .6); outline: 1px solid rgba(23, 34, 63, .28); outline-offset: -4px; text-align: center; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: 0; transition: opacity .5s; pointer-events: none; }
+  #race.show { opacity: .94; }
+  #race .course { position: relative; height: 2px; margin: 4px 0 11px; background: var(--ink); }
+  #race .course::after { content: "⛩"; position: absolute; right: -9px; top: -13px; color: var(--seal); font-size: 17px; }
+  #race .course i { position: absolute; top: -10px; width: 20px; height: 20px; margin-left: -10px; font-style: normal; font-size: 11px; line-height: 20px; letter-spacing: 0; border-radius: 2px; color: var(--paper); box-shadow: 0 0 0 1.5px var(--paper); }
+  #race .course i.him { background: #3b4a6b; }
+  #race .course i.you { background: var(--seal); }
+  .talking #race, .moment #race, .capture #race, .sheet-open #race, .album-open #race { display: none; }
+  .racing #tally { opacity: 0 !important; }
+  #quests li { margin: 4px auto; padding: 2px 11px; background: rgba(236, 223, 195, .88); border: 1px solid rgba(23, 34, 63, .52); display: table; }
+  #quests li::before { content: "◇"; color: #3b4a6b; margin-right: .6em; font-size: 10px; }
+  #quests li b { font-weight: 600; margin-right: .5em; }
+  #quests li.done::before { content: "✓"; color: var(--seal); }
+  .mark2 { position: fixed; width: 0; height: 0; pointer-events: none; }
+  .mark2 i { position: absolute; left: -9px; top: -22px; width: 18px; height: 18px; font-style: normal; font-size: 11px; line-height: 18px; text-align: center; color: var(--paper); background: var(--seal); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--paper); }
+  .mark2.side i { left: -5px; top: -5px; width: 10px; height: 10px; background: #3b4a6b; transform: rotate(45deg); }
+  .mark2 span { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); white-space: nowrap; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); background: rgba(236, 223, 195, .8); padding: 0 5px; }
+  .mark2 span:empty { display: none; }
+  .talking #quests, .talking #marks, .moment #quests, .moment #marks, .capture #quests, .capture #marks, .sheet-open #quests, .sheet-open #marks { display: none !important; }
+  #stats { position: fixed; left: 12px; top: 12px; display: none; white-space: pre; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--paper); background: rgba(23, 34, 63, .72); padding: 8px 10px; pointer-events: none; }
+  #stats.show { display: block; }
+  #menu-button { position: fixed; right: 12px; top: 12px; width: 38px; height: 38px; font-size: 20px; line-height: 1; color: var(--paper); background: rgba(23, 34, 63, .45); border: 1px solid rgba(236, 223, 195, .5); cursor: pointer; display: none; }
+  .playing #menu-button { display: block; }
+  .locked #menu-button, .moment #menu-button, .sheet-open #menu-button, .capture #menu-button, .capture #caption, .capture #tally, .capture #ride, .capture #toast, .capture #pull, .album-open #pull, .sheet-open #pull, .sheet-open #caption { display: none !important; }
+  .capture #title { transition: none; }
+  #bench { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; background: var(--paper); outline: 1px solid var(--ink); outline-offset: -6px; padding: 22px 28px; box-shadow: 0 18px 60px rgba(8, 14, 32, .55); font-size: 14px; }
+  #bench.show { display: block; }
+  #bench h3 { margin: 0 0 10px; font-weight: 500; font-size: 18px; }
+  #bench td { padding: 2px 18px 2px 0; }
+  #bench td:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+  #bench p { margin: 10px 0 0; font-size: 12px; color: #5b6580; }
+  #error { position: fixed; inset: 0; display: none; flex-direction: column; gap: 22px; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 17px; line-height: 1.5; color: var(--paper); }
+  .failed #error { display: flex; }
+  .failed #print { display: block; max-width: min(80vw, 760px); border: 10px solid var(--paper); }
+  .failed #menu, .failed #view, .failed #title { display: none !important; }
+</style>
+</head>
+<body class="title">
+<canvas id="view"></canvas>
+<!--PRINT-->
+
+<div id="title">
+  <header>
+    <h1>Living Great Wave</h1>
+    <p>after Katsushika Hokusai, <i>Under the Wave off Kanagawa</i>, about 1831</p>
+  </header>
+  <div id="print-slot" aria-hidden="true"></div>
+  <footer>
+    <button id="step">Step into the painting</button>
+    <p id="told"></p>
+    <nav><button class="link" id="open-sea">The endless sea</button><button class="link" id="restart-story" hidden>Begin the story again</button><button class="link" id="open-settings">Settings</button><button class="link" id="open-album">Album <span id="album-count"></span></button></nav>
+  </footer>
+</div>
+
+<div id="menu">
+  <div class="sheet">
+    <div class="cartouche" aria-hidden="true">
+      <div><div class="title"><small>冨嶽三十六景</small>　神奈川沖浪裏</div></div>
+      <div class="seal">生浪</div>
+    </div>
+    <div>
+      <h2>Living Great Wave</h2>
+      <p class="lede">A helmsman, a debt, and an old painter who has never been under a wave. Or an endless sea to sail as you please: turn with a great wave and it will carry you, plovers wheel where the bonito run, and something red stands on the horizon.</p>
+      <button class="go" id="resume">Close</button>
+      <button class="link" id="menu-album">Album <span id="album-count-2"></span></button>
+      <button class="link" id="to-title">Back to the painting</button>
+      <div class="row"><span>Graphics</span>
+        <button class="chip" data-quality="auto">Auto</button>
+        <button class="chip" data-quality="low">Low</button>
+        <button class="chip" data-quality="medium">Medium</button>
+        <button class="chip" data-quality="high">High</button>
+      </div>
+      <div class="row"><span>Options</span>
+        <button class="chip on" id="opt-sound">Sound</button>
+        <button class="chip on" id="opt-music">Music</button>
+        <button class="chip" id="opt-stats">Performance stats</button>
+      </div>
+      <div class="keys">
+        <div><b>W A S D</b> row and steer</div>
+        <div><b>Mouse</b> look around</div>
+        <div><b>Shift</b> row hard</div>
+        <div><b>E</b> speak · pull a print · <b style="min-width:0">Tab</b> album</div>
+        <div><b>C</b> helm / following view</div>
+        <div><b>T</b> next hour · <b style="min-width:0">R</b> storm</div>
+        <div><b>1 – 6</b> viewpoints</div>
+        <div><b>Space</b> hold the moment</div>
+        <div><b>F</b> fly-through · <b style="min-width:0">B</b> benchmark</div>
+        <div><b>H</b> stats · <b style="min-width:0">M</b> mute · <b style="min-width:0">Esc</b> this page</div>
+      </div>
+    </div>
+    <p class="foot">The sea, the sky, the boats and every sound are generated in your browser with WebGPU and Web Audio. Only the print on the opening wall is a picture: Hokusai’s own, from the Metropolitan Museum of Art’s public-domain scan.</p>
+  </div>
+</div>
+
+<div id="album">
+  <div class="book">
+    <button class="close" id="album-close" aria-label="Close">×</button>
+    <h2>Thirty-six Views</h2>
+    <p id="album-note"></p>
+    <div id="album-grid"></div>
+  </div>
+</div>
+<div id="sheet-view"><img alt=""><button class="go" id="sheet-save">Save this print</button></div>
+
+<div id="caption"></div>
+<div id="ride"></div>
+<div id="tally"><span id="tally-fish"><i>鰹</i><b>0</b></span><span id="tally-views"></span><span id="tally-hold-wrap"><i>鰹</i><b id="tally-hold">0</b></span><span id="tally-debt"></span></div>
+<div id="heads"><div id="goal"></div>
+<ul id="quests"></ul></div>
+<div id="race"><div class="course"><i class="him">権</i><i class="you">舟</i></div><span></span></div>
+<div id="marks"></div>
+<div id="mark"><i></i><span></span></div>
+<div id="prompt"></div>
+<div id="talk"><div id="talk-who"><b id="talk-seal"></b><span id="talk-name"></span></div><p id="talk-text"></p><div id="talk-choices"></div><em id="talk-next">E ▸</em></div>
+<div id="veil"><p id="veil-text"></p></div>
+<div id="toast"></div>
+<div id="flash"></div>
+<div id="pull"></div>
+<div id="stats"></div>
+<button id="menu-button" aria-label="Menu">≡</button>
+<div id="bench"></div>
+<div id="error"><div id="error-text"></div></div>
+<!--SCRIPT-->
+</body>
+</html>

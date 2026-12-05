@@ -1,0 +1,21 @@
+{
+  "name": "living-great-wave",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Living Great Wave — step into Hokusai's Great Wave off Kanagawa and sail it: a procedural WebGPU sea in one file",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:readable": "node build.mjs --readable",
+    "capture": "node tools/capture.mjs",
+    "gallery": "node tools/capture.mjs --gallery",
+    "play": "node tools/play.mjs",
+    "story": "node tools/story.mjs",
+    "realplay": "node tools/realplay.mjs",
+    "bench": "node tools/capture.mjs --bench"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.50.0"
+  }
+}
